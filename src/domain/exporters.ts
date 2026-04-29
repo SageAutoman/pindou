@@ -4,15 +4,9 @@ import { getColorStats } from './pattern';
 import type { PindouProject } from './project';
 import { serializeProjectFile } from './project';
 
-type CanvasLike = {
-  width: number;
-  height: number;
-  getContext: (contextId: '2d') => { fillStyle: string; fillRect: (x: number, y: number, width: number, height: number) => void } | null;
-  toDataURL: (type?: string) => string;
-};
+import { renderPatternToCanvas, type CanvasLike, type PatternCanvasOptions } from '../rendering/patternCanvas';
 
-export type PatternPngOptions = {
-  beadSize: number;
+export type PatternPngOptions = Pick<PatternCanvasOptions, 'beadSize' | 'showGrid' | 'showLabels'> & {
   createCanvas?: (width: number, height: number) => CanvasLike;
 };
 
@@ -45,15 +39,14 @@ export function exportPatternPngDataUrl(grid: PatternGrid, palette: PaletteColor
   });
 
   const canvas = createCanvas(grid.width * options.beadSize, grid.height * options.beadSize);
-  const context = canvas.getContext('2d');
-  if (!context) {
-    throw new Error('Canvas 2D context is unavailable.');
-  }
+  renderPatternToCanvas(canvas, grid, palette, {
+    beadSize: options.beadSize,
+    showGrid: options.showGrid,
+    showLabels: options.showLabels
+  });
 
-  const colors = paletteById(palette);
-  for (const cell of grid.cells) {
-    context.fillStyle = colors.get(cell.colorId)?.hex ?? '#000000';
-    context.fillRect(cell.x * options.beadSize, cell.y * options.beadSize, options.beadSize, options.beadSize);
+  if (!canvas.toDataURL) {
+    throw new Error('Canvas PNG export is unavailable.');
   }
 
   return canvas.toDataURL('image/png');

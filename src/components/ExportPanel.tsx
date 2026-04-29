@@ -1,6 +1,7 @@
 import { exportColorUsageCsv, exportPatternPngDataUrl, exportProjectBlob } from '../domain/exporters';
 import type { PaletteColor } from '../domain/palette';
 import type { PindouProject } from '../domain/project';
+import type { PreviewOptions } from './PreviewToolbar';
 
 function download(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -14,25 +15,36 @@ function download(filename: string, blob: Blob) {
 type ExportPanelProps = {
   project: PindouProject | null;
   palette: PaletteColor[];
+  previewOptions: PreviewOptions;
 };
 
-export function ExportPanel({ project, palette }: ExportPanelProps) {
+export function ExportPanel({ project, palette, previewOptions }: ExportPanelProps) {
   if (!project) return null;
 
   return (
-    <section className="panel">
-      <h2>4. 导出制作包</h2>
-      <div className="button-row">
-        <button onClick={() => download(`${project.name}.pindou`, exportProjectBlob(project))}>下载项目源文件</button>
-        <button onClick={() => download(`${project.name}-colors.csv`, new Blob([exportColorUsageCsv(project, palette)], { type: 'text/csv;charset=utf-8' }))}>下载用量 CSV</button>
-        <button onClick={() => download(`${project.name}-preview.png`, pngBlob(project, palette))}>下载 PNG 总览</button>
+    <section className="panel export-panel">
+      <div className="panel-heading">
+        <div>
+          <p className="section-kicker">Export</p>
+          <h2>5. 导出制作包</h2>
+        </div>
       </div>
+      <div className="button-row">
+        <button onClick={() => download(`${project.name}.pindou`, exportProjectBlob(project))}>项目源文件</button>
+        <button onClick={() => download(`${project.name}-colors.csv`, new Blob([exportColorUsageCsv(project, palette)], { type: 'text/csv;charset=utf-8' }))}>用量 CSV</button>
+        <button onClick={() => download(`${project.name}-preview.png`, pngBlob(project, palette, previewOptions))}>PNG 总览</button>
+      </div>
+      <p className="subtle">PNG 会使用当前预览的网格与色号显示设置。</p>
     </section>
   );
 }
 
-function pngBlob(project: PindouProject, palette: PaletteColor[]): Blob {
-  const dataUrl = exportPatternPngDataUrl(project.grid, palette, { beadSize: 16 });
+function pngBlob(project: PindouProject, palette: PaletteColor[], previewOptions: PreviewOptions): Blob {
+  const dataUrl = exportPatternPngDataUrl(project.grid, palette, {
+    beadSize: Math.max(12, previewOptions.zoom),
+    showGrid: previewOptions.showGrid,
+    showLabels: previewOptions.showLabels
+  });
   const [metadata, base64] = dataUrl.split(',');
   const mime = metadata.match(/data:(.*);base64/)?.[1] ?? 'image/png';
   const binary = atob(base64);
